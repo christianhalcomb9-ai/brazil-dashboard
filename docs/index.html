@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brazil · Country Dashboard</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+<style>
+  :root {
+    color-scheme: light;
+    --surface-0: #f6f7f9;
+    --surface-1: #ffffff;
+    --border: #e3e5e8;
+    --grid: #eceef1;
+    --text-primary: #191919;
+    --text-secondary: #5f6368;
+    --accent: #1f3f7a;          /* headings, latest-value text */
+    --series-1: #257de0;        /* single-series line */
+    --pos: #e76624;             /* diverging warm pole */
+    --neg: #257de0;             /* diverging cool pole */
+    --ref: #8a8f98;
+    --good: #0a7d1f;
+    --bad: #c62828;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface-0: #111214;
+      --surface-1: #191919;
+      --border: #2c2f33;
+      --grid: #25282c;
+      --text-primary: #efefef;
+      --text-secondary: #9c9c9c;
+      --accent: #8fb4ff;
+      --series-1: #338ced;
+      --pos: #e76624;
+      --neg: #338ced;
+      --ref: #7c818a;
+      --good: #3cc35a;
+      --bad: #ff6b6b;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface-0); color: var(--text-primary);
+         font: 14px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  main { max-width: 1280px; margin: 0 auto; padding: 28px 24px 60px; }
+  header h1 { margin: 0 0 4px; font-size: 28px; color: var(--accent); letter-spacing: -0.01em; }
+  .question { margin: 0 0 16px; color: var(--text-secondary); font-size: 15px; max-width: 900px; }
+  .status { display: flex; flex-wrap: wrap; gap: 10px 22px; align-items: center;
+            background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+            padding: 10px 14px; margin-bottom: 14px; }
+  .status b { font-weight: 600; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+  .pill.ok { color: var(--good); } .pill.warn { color: var(--bad); }
+  .controls { display: flex; gap: 8px; align-items: center; margin: 8px 0 4px; color: var(--text-secondary); }
+  .controls button { border: 1px solid var(--border); background: var(--surface-1); color: var(--text-primary);
+                     border-radius: 6px; padding: 5px 12px; cursor: pointer; font: inherit; }
+  .controls button[aria-pressed="true"] { background: var(--accent); color: var(--surface-1); border-color: var(--accent); }
+  section h2 { font-size: 21px; color: var(--accent); margin: 26px 0 10px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px; }
+  .card { background: var(--surface-1); border: 1px solid var(--border); border-radius: 8px;
+          padding: 14px 16px 10px; display: flex; flex-direction: column; min-width: 0; }
+  .card h3 { margin: 0; font-size: 15px; }
+  .units { color: var(--text-secondary); font-size: 12px; margin: 2px 0 8px; min-height: 17px; }
+  .chart-wrap { position: relative; height: 200px; }
+  .latest { margin-top: 8px; display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+  .latest .val { color: var(--accent); font-weight: 700; font-size: 15px; white-space: nowrap; }
+  .latest .freq { color: var(--text-secondary); font-size: 12px; text-align: right; }
+  .source { color: var(--text-secondary); font-size: 11.5px; margin-top: 4px; }
+  .source a { color: inherit; }
+  .stale { color: var(--bad); font-size: 12px; font-weight: 600; margin-top: 4px; }
+  details { margin-top: 6px; font-size: 12px; color: var(--text-secondary); }
+  details table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  details td, details th { padding: 2px 4px; border-bottom: 1px solid var(--grid); text-align: right; }
+  details td:first-child, details th:first-child { text-align: left; }
+  .verify table { width: 100%; border-collapse: collapse; background: var(--surface-1);
+                  border: 1px solid var(--border); border-radius: 8px; overflow: hidden; font-size: 13px; }
+  .verify th, .verify td { padding: 7px 10px; border-bottom: 1px solid var(--grid); text-align: left; vertical-align: top; }
+  .verify th { color: var(--text-secondary); font-weight: 600; }
+  .verify td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .empty { padding: 40px; text-align: center; color: var(--text-secondary); }
+  footer { margin-top: 28px; color: var(--text-secondary); font-size: 12px; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Brazil · Country Dashboard</h1>
+    <p class="question" id="question"></p>
+    <div class="status" id="status" aria-live="polite">Loading data…</div>
+    <div class="controls" role="group" aria-label="Time range">
+      <span>Range:</span>
+      <button data-years="5">5 years</button>
+      <button data-years="10" aria-pressed="true">10 years</button>
+      <button data-years="0">All</button>
+    </div>
+  </header>
+  <div id="sections"></div>
+  <section class="verify">
+    <h2>Refresh verification: one observation per series</h2>
+    <p class="question">At every refresh, the script re-requests one observation per series from the source in a
+      separate, narrower request (or recomputes it from the raw inputs) and compares it with the value stored in the dashboard.</p>
+    <div id="verify"></div>
+  </section>
+  <footer id="footer"></footer>
+</main>
+<script>
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const MONTHS = ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"];
+let DATA = null, YEARS = 10;
+const charts = [];
+
+function fmtDate(iso, freq) {
+  const [y, m, d] = iso.split("-").map(Number);
+  if (/Quarterly/i.test(freq)) return `Q${Math.floor((m - 1) / 3) + 1} ${y}`;
+  if (/Weekly|Daily/i.test(freq)) return `${d} ${MONTHS[m - 1]} ${y}`;
+  return `${MONTHS[m - 1]} ${y}`;
+}
+function fmtNum(v) {
+  const a = Math.abs(v);
+  const dp = a >= 1000 ? 0 : 1;
+  return v.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+}
+function fmtStamp(iso) {
+  if (!iso) return "never";
+  const d = new Date(iso);
+  return d.toLocaleString("en-US", { year: "numeric", month: "short", day: "numeric",
+                                     hour: "numeric", minute: "2-digit", timeZoneName: "short" });
+}
+function el(tag, attrs = {}, html = "") {
+  const e = document.createElement(tag);
+  Object.entries(attrs).forEach(([k, v]) => e.setAttribute(k, v));
+  if (html) e.innerHTML = html;
+  return e;
+}
+function esc(s) { return String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c])); }
+
+function filtered(series) {
+  if (!YEARS) return series.data;
+  const last = new Date(series.data[series.data.length - 1][0]);
+  const cut = new Date(last); cut.setFullYear(cut.getFullYear() - YEARS);
+  return series.data.filter(([d]) => new Date(d) >= cut);
+}
+
+function makeChart(canvas, key, s) {
+  const pts = filtered(s);
+  const labels = pts.map(p => fmtDate(p[0], s.frequency));
+  const vals = pts.map(p => p[1]);
+  const grid = css("--grid"), txt = css("--text-secondary");
+  const datasets = [];
+  let type = "line";
+  if (s.chart === "bar" || s.chart === "diverging") {
+    type = "bar";
+    // Rainfall: wetter = cool, drier = warm. Temperature & ONI: warmer = warm.
+    const posCol = key === "rain" ? css("--neg") : css("--pos");
+    const negCol = key === "rain" ? css("--pos") : css("--neg");
+    const colors = s.chart === "bar" ? vals.map(() => css("--series-1")) : vals.map(v => v >= 0 ? posCol : negCol);
+    datasets.push({ label: s.title, data: vals, backgroundColor: colors, borderRadius: 2,
+                    barPercentage: 1.0, categoryPercentage: 0.9 });
+  } else {
+    datasets.push({ label: s.title, data: vals, borderColor: css("--series-1"), borderWidth: 2,
+                    pointRadius: vals.map((_, i) => i === vals.length - 1 ? 4 : 0),
+                    pointBackgroundColor: css("--series-1"), pointHoverRadius: 5, tension: 0, fill: false });
+  }
+  if (s.ref) {
+    datasets.push({ type: "line", label: s.ref.label, data: vals.map(() => s.ref.value), borderColor: css("--ref"),
+                    borderDash: [4, 4], borderWidth: 1.5, pointRadius: 0, pointHoverRadius: 0 });
+  }
+  return new Chart(canvas, {
+    type, data: { labels, datasets },
+    options: {
+      responsive: true, maintainAspectRatio: false, animation: false,
+      interaction: { mode: "index", intersect: false },
+      plugins: {
+        legend: { display: !!s.ref, position: "top", align: "end",
+                  labels: { boxWidth: 14, boxHeight: 2, color: txt, font: { size: 11 } } },
+        tooltip: { callbacks: { label: c => `${c.dataset.label}: ${fmtNum(c.parsed.y)}` } }
+      },
+      scales: {
+        x: { grid: { display: false }, ticks: { color: txt, maxTicksLimit: 5, maxRotation: 0, autoSkip: true, font: { size: 11 },
+                 callback: function (v) { const l = this.getLabelForValue(v); return /^\d+ /.test(l) ? l.replace(/^\d+ /, "") : l; } } },
+        y: { grid: { color: grid }, border: { display: false }, ticks: { color: txt, maxTicksLimit: 6, font: { size: 11 } } }
+      }
+    }
+  });
+}
+
+function renderCharts() {
+  charts.forEach(c => c.chart.destroy());
+  charts.length = 0;
+  document.querySelectorAll("canvas[data-key]").forEach(cv => {
+    const key = cv.dataset.key;
+    charts.push({ key, chart: makeChart(cv, key, DATA.series[key]) });
+  });
+}
+
+function render() {
+  document.getElementById("question").textContent = "Question: " + DATA.question;
+  const st = DATA.refresh_status || {};
+  const n = Object.keys(DATA.series).length;
+  const nOk = Object.values(DATA.series).filter(s => s.verification && s.verification.ok && !s.stale).length;
+  const total = Object.keys(st).length || n;
+  document.getElementById("status").innerHTML =
+    `<span><b>Last successful refresh:</b> ${fmtStamp(DATA.last_successful_refresh)}</span>` +
+    `<span><b>Last refresh attempt:</b> ${fmtStamp(DATA.generated_at)}</span>` +
+    `<span class="pill ${nOk === total ? "ok" : "warn"}">${nOk === total ? "✔" : "⚠"} ${nOk} of ${total} series refreshed and verified</span>`;
+
+  const root = document.getElementById("sections");
+  root.innerHTML = "";
+  DATA.groups.forEach(g => {
+    const sec = el("section");
+    sec.appendChild(el("h2", {}, `Brazil · ${esc(g.title)}`));
+    const grid = el("div", { class: "grid" });
+    Object.entries(DATA.series).filter(([, s]) => s.group === g.id).forEach(([key, s]) => {
+      const card = el("article", { class: "card" });
+      const last = s.latest;
+      const recent = s.data.slice(-12).reverse()
+        .map(([d, v]) => `<tr><td>${fmtDate(d, s.frequency)}</td><td>${fmtNum(v)}</td></tr>`).join("");
+      card.innerHTML = `
+        <h3>${esc(s.title)}</h3>
+        <div class="units">${esc(s.units)}</div>
+        <div class="chart-wrap"><canvas data-key="${key}" role="img"
+             aria-label="${esc(s.title)}, latest ${fmtNum(last.value)} in ${fmtDate(last.date, s.frequency)}"></canvas></div>
+        <div class="latest"><span class="val">${fmtNum(last.value)} · ${fmtDate(last.date, s.frequency)}</span>
+             <span class="freq">${esc(s.frequency)}</span></div>
+        <div class="source">Source: <a href="${esc(s.source_url)}" target="_blank" rel="noopener">${esc(s.source)}</a></div>
+        ${s.stale ? `<div class="stale">⚠ Latest refresh failed; showing data from ${fmtStamp(s.fetched_at)}</div>` : ""}
+        <details><summary>Data table (latest 12 observations)</summary>
+          <table><thead><tr><th>Period</th><th>Value</th></tr></thead><tbody>${recent}</tbody></table></details>`;
+      grid.appendChild(card);
+    });
+    sec.appendChild(grid);
+    root.appendChild(sec);
+  });
+  renderCharts();
+
+  const rows = Object.entries(DATA.series).map(([key, s]) => {
+    const v = s.verification || {};
+    const ok = v.ok && !s.stale;
+    return `<tr><td>${esc(s.title)}</td><td>${v.date ? fmtDate(v.date, s.frequency) : "–"}</td>
+      <td class="num">${v.stored != null ? v.stored : "–"}</td><td class="num">${v.check_value != null ? v.check_value : "–"}</td>
+      <td>${esc(v.method || s.error || "")}</td>
+      <td><span class="pill ${ok ? "ok" : "warn"}">${ok ? "✔ Match" : (s.stale ? "⚠ Stale" : "⚠ Mismatch")}</span></td></tr>`;
+  }).join("");
+  document.getElementById("verify").innerHTML = `<table>
+    <thead><tr><th>Series</th><th>Observation</th><th>Stored value</th><th>Independent check</th><th>How it was checked</th><th>Result</th></tr></thead>
+    <tbody>${rows}</tbody></table>`;
+  document.getElementById("footer").textContent =
+    "Data refresh runs automatically every day via GitHub Actions (scripts/fetch_data.py). Values are shown as published by each source; RER and climate anomalies are computed as described on each chart.";
+}
+
+document.querySelectorAll(".controls button").forEach(b => b.addEventListener("click", () => {
+  document.querySelectorAll(".controls button").forEach(x => x.setAttribute("aria-pressed", "false"));
+  b.setAttribute("aria-pressed", "true");
+  YEARS = Number(b.dataset.years);
+  if (DATA) renderCharts();
+}));
+
+fetch("data/data.json", { cache: "no-store" })
+  .then(r => { if (!r.ok) throw new Error(r.status); return r.json(); })
+  .then(d => { DATA = d; try { render(); } catch (e) {
+      document.getElementById("status").textContent = "Error drawing the dashboard: " + e.message; console.error(e); } })
+  .catch(() => {
+    document.getElementById("status").textContent = "No data yet.";
+    document.getElementById("sections").innerHTML =
+      '<div class="empty">No data has been fetched yet. Run the "Refresh dashboard data" workflow in the Actions tab (or run <code>python scripts/fetch_data.py</code> locally).</div>';
+  });
+</script>
+</body>
+</html>
