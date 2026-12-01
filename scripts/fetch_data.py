@@ -2,7 +2,7 @@
 """
 Brazil country dashboard - data refresh.
 
-Pulls 12 series from official/public sources, writes docs/data/data.json,
+Pulls 8 series from official/public sources, writes docs/data/data.json,
 verifies one observation per series against an independent request to the
 source, and appends to docs/data/refresh_log.json.
 
@@ -357,11 +357,6 @@ SERIES_META = {
             "units": "Year over year, %", "frequency": "Quarterly",
             "source": "IBGE, Quarterly National Accounts (SIDRA table 5932)",
             "source_url": "https://sidra.ibge.gov.br/tabela/5932", "chart": "bar"},
-    "rer": {"group": "growth", "title": "Real exchange rate vs. the U.S. dollar",
-            "units": "Bilateral real index, sample mean = 100; higher = weaker real",
-            "frequency": "Monthly",
-            "source": "Computed: BCB PTAX BRL/USD (SGS 1) x U.S. CPI (BLS via FRED CPIAUCSL) / IPCA (SGS 433)",
-            "source_url": "https://www.bcb.gov.br/estabilidadefinanceira/historicocotacoes", "chart": "line"},
     "inflation": {"group": "growth", "title": "Headline inflation (IPCA)",
                   "units": "12-month change, %", "frequency": "Monthly",
                   "source": "IBGE IPCA via Banco Central do Brasil (SGS 433, compounded over 12 months)",
@@ -372,25 +367,7 @@ SERIES_META = {
              "units": "Index in U.S. dollars, Dec 2005 = 100", "frequency": "Monthly",
              "source": "Banco Central do Brasil, IC-Br in USD (SGS 29042)",
              "source_url": "https://www.bcb.gov.br/estatisticas/indicadoresconsolidados", "chart": "line"},
-    "oil": {"group": "exports", "title": "Oil (Brent)",
-            "units": "U.S. dollars per barrel", "frequency": "Monthly average",
-            "source": "IMF Primary Commodity Prices via FRED (POILBREUSDM)",
-            "source_url": "https://fred.stlouisfed.org/series/POILBREUSDM", "chart": "line"},
-    "coffee": {"group": "exports", "title": "Coffee (arabica)",
-               "units": "U.S. cents per pound", "frequency": "Monthly average",
-               "source": "IMF Primary Commodity Prices via FRED (PCOFFOTMUSDM, other mild arabica)",
-               "source_url": "https://fred.stlouisfed.org/series/PCOFFOTMUSDM", "chart": "line"},
-    "beef": {"group": "exports", "title": "Beef",
-             "units": "U.S. cents per pound", "frequency": "Monthly average",
-             "source": "IMF Primary Commodity Prices via FRED (PBEEFUSDM)",
-             "source_url": "https://fred.stlouisfed.org/series/PBEEFUSDM", "chart": "line"},
     # Government
-    "yield10": {"group": "government", "title": "10-year government bond yield",
-                "units": "Percent per year, local currency (NTN-F closest to 10 years)",
-                "frequency": "Weekly (last trading day)",
-                "source": "Tesouro Nacional, Tesouro Direto rates (Tesouro Prefixado com Juros Semestrais)",
-                "source_url": "https://www.tesourotransparente.gov.br/ckan/dataset/taxas-dos-titulos-ofertados-pelo-tesouro-direto",
-                "chart": "line"},
     "debt": {"group": "government", "title": "Gross general government debt",
              "units": "Percent of GDP", "frequency": "Monthly",
              "source": "Banco Central do Brasil, DBGG (SGS 13762)",
@@ -533,13 +510,8 @@ def build_climate(ctx, key):
 
 BUILDERS = {
     "gdp": build_gdp,
-    "rer": build_rer,
     "inflation": build_inflation,
     "icbr": _sgs_builder(29042, date(START_YEAR, 1, 1)),
-    "oil": _fred_builder("POILBREUSDM"),
-    "coffee": _fred_builder("PCOFFOTMUSDM"),
-    "beef": _fred_builder("PBEEFUSDM"),
-    "yield10": build_yield10,
     "debt": _sgs_builder(13762, date(START_YEAR, 1, 1)),
     "unemployment": build_unemployment,
     "rain": lambda ctx: build_climate(ctx, "pr"),
@@ -569,7 +541,6 @@ def main() -> int:
     shared_errors = {}
     for name, fn in {
         "ipca_monthly": lambda: sgs_series(433, date(1999, 1, 1)),
-        "ptax_daily": lambda: sgs_series(1, date(1999, 1, 1)),
         "climate": lambda: monthly_climate(CLIMATE_START, TODAY - timedelta(days=1)),
     }.items():
         try:
@@ -606,8 +577,8 @@ def main() -> int:
 
     out = {
         "country": "Brazil",
-        "question": ("Can Brazil's commodity export earnings keep the real and its government borrowing "
-                     "costs stable as public debt rises and El Niño hits the farm belt?"),
+        "question": ("Can rising export commodity prices offset Brazil's growing public debt "
+                     "while El Niño threatens its farm belt?"),
         "generated_at": now,
         "last_successful_refresh": last_success,
         "refresh_status": status,
