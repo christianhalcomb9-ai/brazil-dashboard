@@ -99,5 +99,21 @@
    "temp": "ok",
    "oni": "ok"
   }
+ },
+ {
+  "run_at": "2026-12-06T19:19:32+00:00",
+  "series_ok": 7,
+  "series_total": 8,
+  "full_success": false,
+  "status": {
+   "gdp": "ok",
+   "inflation": "failed_kept_previous",
+   "icbr": "ok",
+   "debt": "ok",
+   "unemployment": "ok",
+   "rain": "ok",
+   "temp": "ok",
+   "oni": "ok"
+  }
  }
 ]
