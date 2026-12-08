@@ -131,5 +131,21 @@
    "temp": "ok",
    "oni": "ok"
   }
+ },
+ {
+  "run_at": "2026-12-08T22:26:24+00:00",
+  "series_ok": 8,
+  "series_total": 8,
+  "full_success": true,
+  "status": {
+   "gdp": "ok",
+   "inflation": "ok",
+   "icbr": "ok",
+   "debt": "ok",
+   "unemployment": "ok",
+   "rain": "ok",
+   "temp": "ok",
+   "oni": "ok"
+  }
  }
 ]
